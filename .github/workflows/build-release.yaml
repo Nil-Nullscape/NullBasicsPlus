@@ -1,4 +1,4 @@
-name: Build Mod Release
+name: Build Mod Releas
 
 on:
   workflow_dispatch:
