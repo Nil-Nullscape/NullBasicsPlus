@@ -17,6 +17,9 @@
   <ItemGroup>
     <DependencyDll Include="../deps/*.dll" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include=".github\workflows\build-release.yaml" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Krafs.Publicizer" Version="2.3.2">
