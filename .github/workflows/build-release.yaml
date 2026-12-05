@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path ./release_files | Out-Null
 
           # Download the exact zip you specified from the latest release
-          gh release download --pattern "$OLD_ZIP" --dir ./prev_release
+          gh release download -R ${{ github.repository }} --pattern "$OLD_ZIP" --dir ./prev_release
           $baseZip = "./prev_release/$OLD_ZIP"
 
           function Package-Variant($buildDir, $stageDir, $outZipPath) {
