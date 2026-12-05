@@ -3,7 +3,9 @@ using MTM101BaldAPI.Components;
 using MTM101BaldAPI.PlusExtensions;
 using MTM101BaldAPI.Reflection;
 using NilLib;
+using NilLib.Creators;
 using NilLib.extension;
+using NullscapeinBB.Misc;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,6 +58,8 @@ namespace NullscapeinBB
         private bool spoopmode = false;
         private int BonusactivitiesLeft = 0;
         private int BonusactivitiesMax = 0;
+        int pylons = 0;
+        int NumberofPylons = 0;
         public int TempShieldRemaining = 0;
         public float shieldtimeleft = 0f;
         private HudGauge ShieldGauge;
@@ -68,7 +72,6 @@ namespace NullscapeinBB
         public bool isSlowed = false;
         public bool FindyourflameIsPlaying = false;
         public float MaxTime = 5f;
-
 
         public void NewStatusEffect(StatusEffectsTypes type, float EffectTime) {
             var statusEffect = new StatusEffect(type, EffectTime);
@@ -100,7 +103,7 @@ namespace NullscapeinBB
         {
             
             var baseAngerValue = 6.5f / ec.notebookTotal;
-            base.AngerBaldi(val * baseAngerValue * (1 + NullscapeInBB.CurseCount(Curses.AngrierBaldi) * 0.25f) * (1 +NullscapeInBB.UpgradesCount(Upgrades.SlowerBaldi) * 0.15f));
+            base.AngerBaldi(val * baseAngerValue * (1 + NullscapeInBB.CurseCount(Curses.AngrierBaldi) * 0.25f)  - (NullscapeInBB.UpgradesCount(Upgrades.SlowerBaldi) * 0.1f));
         }
 
         public bool canDie(Baldi inst) {
@@ -149,6 +152,8 @@ namespace NullscapeinBB
             if (Wind == null) {
                 Wind = Resources.FindObjectsOfTypeAll<SoundObject>().First(x => x.name == "CampfireToss");
             }
+
+            
             base.AwakeFunction();
         }
         public override void BeginSpoopMode()
@@ -186,6 +191,15 @@ namespace NullscapeinBB
             lastNB = notebook;
             base.CollectNotebook(notebook);
         }
+
+        public void FinishedPylon() {
+            pylons++;
+            if (pylons >= NumberofPylons) {
+                NullscapeInBB.Instance.IsCelestialQueuedForNextPitstop = true;
+            }
+        }
+        public Dictionary<Activity, SpriteRenderer> BonusActivitiesRenderer = new();
+        public Dictionary<Activity, MapIcon> BonusActivityIcon = new();
         protected override void AllNotebooks()
         {
             if (!Lapped && NullscapeInBB.GreaterCurseCount(GreaterCurses.ActualLap2) >= 1) {
@@ -207,6 +221,16 @@ namespace NullscapeinBB
             }
 
             base.AllNotebooks();
+
+            foreach (var item in ec.rooms)
+            {
+             #if !SCC
+                var func = item.functions.GetCachedReflection<List<RoomFunction>>("functions").FirstOrDefault(x => x is GiftCollectionPylon) as GiftCollectionPylon;
+                if ( func != null) {
+                    func.Open();
+                }
+                #endif
+            }
 
             if (NullscapeInBB.UpgradesCount(Upgrades.AllNotebooksPower) > 0) {
                 NewStatusEffect(StatusEffectsTypes.Invicibility, 10);
@@ -239,6 +263,15 @@ namespace NullscapeinBB
                 if (activity is not NoActivity && activity.InBonusMode) {
                     
                     BonusactivitiesMax += 1;
+                    if (NullscapeInBB.UpgradesCount(Upgrades.BonusQuestionDisplayer) >= 1) {
+                        var renderer = ObjectCreation.MakeRenderer(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Overlay), true, "BonusQuestion");
+                        renderer.transform.SetParent(activity.room.objectObject.transform);
+                        renderer.transform.position = ec.RealRoomMid(activity.room) + Vector3.up * 25;
+                        renderer.sprite = NullscapeInBB.Am.Get<Sprite>(ModAssetNames.SprBonusQuestion3D);
+                        renderer.material.SetTexture("_LightMap", NullscapeInBB.Am.Get<Sprite>(ModAssetNames.tex_WhiteTex).texture);
+                        BonusActivitiesRenderer.Add(activity, renderer);
+                        BonusActivityIcon.Add(activity, ec.map.AddIcon(NullscapeInBB.Am.Get<MapIcon>(ModAssetNames.MapIcon_Bonus),activity.transform,Color.white));
+                    }
                 }
             }
             BonusactivitiesLeft = BonusactivitiesMax;
@@ -250,6 +283,17 @@ namespace NullscapeinBB
         }
         public override void ActivityCompleted(bool correct, Activity activity)
         {
+            if (BonusActivitiesRenderer.TryGetValue(activity, out var e))
+            {
+                Destroy(e.gameObject);
+                BonusActivitiesRenderer.Remove(activity);
+            }
+            if (BonusActivityIcon.TryGetValue(activity, out var ee))
+            {
+                ee.gameObject.SetActive(false);
+                BonusActivityIcon.Remove(activity);
+            }
+
             if (correct) {
                 if (NullscapeInBB.Instance.SelectedClass == Classes.TimeController) {
                     AbilityTimeLeft = Mathf.Clamp(AbilityTimeLeft + 1.5f, 0, AbilityGaugeMaxTime);
@@ -333,17 +377,124 @@ namespace NullscapeinBB
             }
             if (NullscapeInBB.Instance.SelectedClass == Classes.Dasher)
             {
-                AbilityGaugeMaxTime = 2;
+                AbilityGaugeMaxTime = 3;
                 AbilityTimeLeft = 0;
                 AbilityGauge = Singleton<CoreGameManager>.Instance.GetHud(0).gaugeManager.ActivateNewGauge(NullscapeInBB.Am.Get<Sprite>("spr_dashability"), 2f);
             }
-                base.BeginPlay();
+            foreach (var item in ec.rooms)
+            {
+                var func = item.functions.GetCachedReflection<List<RoomFunction>>("functions").FirstOrDefault(x => x is GiftCollectionPylon) as GiftCollectionPylon;
+                if (func != null)
+                {
+                    NumberofPylons++;
+                }
+            }
+            base.BeginPlay();
+
+            
         }
         bool ShouldForceOpenExit = false;
+        public float inputCooldown = 0f;
+        public float timeBeforeNextCollapse = 5f;
+
+
+        public IEnumerator Collapse() {
+            List<GameObject> Lasers = new();
+            List<Cell> Cells = new();
+
+            for (int i = 0; i < 24 * (NullscapeInBB.Instance.CelestialintermissionCount+1); i++)
+            {
+                Cell RandomCell = null;
+
+                while (RandomCell == null || Cells.Contains(RandomCell)) 
+                {
+                    RandomCell = ec.RandomCell(true, true, true);
+
+                }
+                Cells.Add(RandomCell);
+
+            }
+
+            var shader = Shader.Find("Unlit/Color");
+            foreach (var item in Cells)
+            {
+                var ls = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ls.transform.position = item.FloorWorldPosition;
+                ls.transform.localScale = new(0.01f, 0.01f, 0.01f);
+                ls.layer = UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Overlay);
+                ls.GetComponent<Collider>().isTrigger = true;
+                ls.GetComponent<MeshRenderer>().material.color = Color.black;
+                ls.GetComponent<MeshRenderer>().material.shader = shader;
+
+                var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Destroy(p.GetComponent<Collider>());
+                p.transform.SetParent(ls.transform);
+                p.transform.localPosition = Vector3.zero;
+                p.transform.localScale = Vector3.one * 1.015f;
+                p.GetComponent<MeshRenderer>().material.color = UsefulHelpers.GetColorFromRgb(225,0,255);
+                p.GetComponent<MeshRenderer>().material.shader = shader;
+                Lasers.Add(ls);
+            }
+
+            var t = 0f;
+            Singleton<CoreGameManager>.Instance.audMan.PlaySingleViaAssetMan(NullscapeInBB.Am, ModAssetNames.Celestial.Cutter_Charge);
+            while (t<1f) {
+                t += Time.deltaTime;
+                var a = Easing.Lerp(0.01f, 10f, t, EaseType.Quad, EaseDirection.Out);
+                foreach (var item in Lasers)
+                {
+                    item.transform.localScale = new(a, 0.01f, a);
+                }
+
+                yield return null;
+            }
+
+            yield return new WaitForSeconds(0.5f);
+
+            Singleton<CoreGameManager>.Instance.audMan.PlaySingleViaAssetMan(NullscapeInBB.Am, ModAssetNames.Celestial.Cutter_Shoot);
+            foreach (var item in Lasers)
+            {
+                item.transform.localScale = new(10, 150f, 10);
+                item.AddComponent<RealityCollapseLaser>();
+            }
+            t = 0;
+            while (t < 1f)
+            {
+                t += Time.deltaTime;
+                var a = Easing.Lerp(50, 0.1f, t, EaseType.Quad, EaseDirection.Out);
+                foreach (var item in Lasers)
+                {
+                    item.transform.localScale = new(10,a,10);
+                }
+
+                yield return null;
+            }
+
+            foreach (var item in Lasers)
+            {
+                Destroy(item);
+            }
+
+        }
         protected override void VirtualUpdate()
         {
-            Singleton<CoreGameManager>.Instance.GetHud(0).UpdateNotebookText(0, $"{ (NullscapeInBB.GreaterCurseCount(GreaterCurses.IforgotHowManyNotebooksIHad) >= 1 ? "??" : FoundNotebooks)}/{(NullscapeInBB.GreaterCurseCount(GreaterCurses.IforgotHowManyNotebooksIHad) >= 2 ? "??" : NotebookTotal)}\n<color=blue><size=12>{Mathf.Round(Singleton<CoreGameManager>.Instance.YtpMultiplier * 100) / 100f}x YTPs</size></color>", false);
+            timeBeforeNextCollapse -= Time.deltaTime;
 
+            if (timeBeforeNextCollapse < 0 && (NullscapeInBB.Instance.CelestialintermissionCount > 0 || pylons > 0)) {
+                StartCoroutine(Collapse());
+                timeBeforeNextCollapse = (25f - (NullscapeInBB.Instance.CelestialintermissionCount * 2.5f)) * (1f + pylons * 0.2f);
+            }
+
+            if (pylons > 0) {
+                Singleton<CoreGameManager>.Instance.GetHud(0).UpdateNotebookText(0, $"<color=#cc00ff>{pylons}/{NumberofPylons}</color>\n<color=blue><size=12>{Mathf.Round(Singleton<CoreGameManager>.Instance.YtpMultiplier * 100) / 100f}x YTPs</size></color>", false);
+
+            }
+            else {
+                Singleton<CoreGameManager>.Instance.GetHud(0).UpdateNotebookText(0, $"{(NullscapeInBB.GreaterCurseCount(GreaterCurses.IforgotHowManyNotebooksIHad) >= 1 ? "??" : FoundNotebooks)}/{(NullscapeInBB.GreaterCurseCount(GreaterCurses.IforgotHowManyNotebooksIHad) >= 2 ? "??" : NotebookTotal)}\n<color=blue><size=12>{Mathf.Round(Singleton<CoreGameManager>.Instance.YtpMultiplier * 100) / 100f}x YTPs</size></color>", false);
+
+            }
+
+            inputCooldown -= Time.deltaTime;
 
             if (spoopmode) Singleton<MusicManager>.Instance.StopMidi();
             var plr = Singleton<CoreGameManager>.Instance.GetPlayer(0);
@@ -405,11 +556,12 @@ namespace NullscapeinBB
                 }
                 if (NullscapeInBB.Instance.SelectedClass == Classes.Dasher)
                 {
-                    AbilityTimeLeft = -0.1f;
+                    AbilityTimeLeft -= 1.25f;
+                    AbilityEnabled = false;
                     var ee = Singleton<CoreGameManager>.Instance.GetPlayer(0);
                     var force = new Force(ee.transform.forward, 60,60, -15f);
                     ee.plm.Entity.AddForce(force);
-                    NewStatusEffect(StatusEffectsTypes.Invicibility, 0.5f);
+                   
                     Singleton<CoreGameManager>.Instance.audMan.PlaySingle(Wind);
                     UsefulHelpers.delay(() =>
                     {
@@ -429,7 +581,7 @@ namespace NullscapeinBB
                 }
                 if (NullscapeInBB.Instance.SelectedClass == Classes.Dasher)
                 {
-                    AbilityTimeLeft = Mathf.Clamp(AbilityTimeLeft + Time.deltaTime * 1.75f,0,2);
+                    AbilityTimeLeft = Mathf.Clamp(AbilityTimeLeft >= 0.5f ? AbilityTimeLeft + Time.deltaTime * 1.5f : AbilityTimeLeft + Time.deltaTime * 0.25f, 0,3);
                 }
                 }
 
@@ -437,9 +589,10 @@ namespace NullscapeinBB
             {
                 AbilityGauge.SetValue(AbilityGaugeMaxTime, AbilityTimeLeft);
             }
-            if (Input.GetKeyDown(NullscapeInBB.Instance.KeyAbility.Value)) {
+            if (Input.GetKeyDown(NullscapeInBB.Instance.KeyAbility.Value) && inputCooldown < 0) {
+                inputCooldown = 0.15f;
                 if (AbilityTimeLeft > 0 && NullscapeInBB.Instance.SelectedClass == Classes.TimeController) AbilityEnabled = !AbilityEnabled;
-                if (AbilityTimeLeft >= 2 && NullscapeInBB.Instance.SelectedClass == Classes.Dasher) AbilityEnabled = !AbilityEnabled;
+                if (AbilityTimeLeft >= 0.5f && NullscapeInBB.Instance.SelectedClass == Classes.Dasher) AbilityEnabled = !AbilityEnabled;
             }
 
 

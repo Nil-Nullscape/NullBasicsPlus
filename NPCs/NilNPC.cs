@@ -63,7 +63,7 @@ namespace NullscapeinBB.NPCs
         {
             Distance = (Nil.transform.position - Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position).magnitude;
             var Dir = (Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position - Nil.transform.position).normalized;
-            Nil.transform.position += Dir * 7 * Time.deltaTime;
+            Nil.transform.position += Dir * 7 * (Time.deltaTime * npc.ec.NpcTimeScale);
             if (Distance < NilNPC.DashDistance) {
                 Nil.behaviorStateMachine.ChangeState(new Nil_Dash(Nil));
             }
@@ -87,7 +87,7 @@ namespace NullscapeinBB.NPCs
         }
         public override void Update()
         {
-            TimeRemainingState -= Time.deltaTime;
+            TimeRemainingState -= Time.deltaTime * npc.ec.NpcTimeScale;
             if (TimeRemainingState < 2f) {
                 Nil.transform.position += Dir * 60 * Time.deltaTime;
             }

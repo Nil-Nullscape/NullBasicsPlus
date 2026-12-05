@@ -88,7 +88,7 @@ namespace NullscapeinBB
         public override void Update()
         {
             var plrpos = Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position;
-            timeleft -= Time.deltaTime;
+            timeleft -= Time.deltaTime * npc.ec.NpcTimeScale;
             icbm.transform.position = plrpos;
             icbm.AimingRenderer.transform.position = new(plrpos.x, 0, plrpos.z);
             icbm.CurrentlyAimedAt = plrpos;
@@ -123,7 +123,7 @@ namespace NullscapeinBB
         public override void Update()
         {
 
-            timeleft -= Time.deltaTime;
+            timeleft -= Time.deltaTime * npc.ec.NpcTimeScale;
             icbm.spriteRenderer[0].transform.localPosition = Vector3.up * (timeleft * 150);
             if (timeleft < 0)
             {
@@ -160,7 +160,7 @@ namespace NullscapeinBB
             {
             distance = (icbm.transform.position - Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position).magnitude;
 
-                timeleft -= Time.deltaTime;
+                timeleft -= Time.deltaTime * npc.ec.NpcTimeScale;
             TempRenderer.sprite = NullscapeInBB.Am.Get<Sprite[]>("sprsheet_explode")[Mathf.FloorToInt(Mathf.Clamp(timeanim, 0, 8))];
             timeanim += Time.deltaTime * 4;
 

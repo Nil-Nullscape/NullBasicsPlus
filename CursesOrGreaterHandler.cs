@@ -102,10 +102,8 @@ namespace NullscapeinBB
                             randomCell = __instance.RandomCell(false, false, true);
                             distance = (Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position - randomCell.CenterWorldPosition).magnitude;
                         }
-                        var allNpcsL = NullscapeInBB.Instance.AllEnemies.Values.ToList();
-                        allNpcsL.RemoveAll(x => x.Enemy == EnumExtensions.GetFromExtendedName<Character>("???"));
-                        var allNpcs = allNpcsL.ToArray();
-                        var randomNPC = allNpcs[UnityEngine.Random.Range(0, allNpcs.Length)].NPCToUse;
+
+                        var randomNPC = NullscapeInBB.Instance.PickThreeEnemies()[0].NPCToUse;
                         __instance.SpawnNPC(randomNPC, randomCell.position);
                     }
                 }
@@ -120,10 +118,8 @@ namespace NullscapeinBB
                             randomCell = __instance.RandomCell(false, false, true);
                             distance = (Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position - randomCell.CenterWorldPosition).magnitude;
                         }
-                        var allNpcsL = NullscapeInBB.Instance.AllEnemies.Values.ToList();
-                        allNpcsL.RemoveAll(x => x.Enemy == EnumExtensions.GetFromExtendedName<Character>("???"));
-                        var allNpcs = allNpcsL.ToArray();
-                        var randomNPC = allNpcs[UnityEngine.Random.Range(0, allNpcs.Length)].NPCToUse;
+
+                        var randomNPC = NullscapeInBB.Instance.PickThreeEnemies()[0].NPCToUse;
                         __instance.SpawnNPC(randomNPC, randomCell.position);
                     }
 

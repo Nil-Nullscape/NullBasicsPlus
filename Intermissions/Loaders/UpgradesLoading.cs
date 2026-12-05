@@ -193,6 +193,38 @@ namespace NullscapeinBB
 
             });
 
+            NullscapeInBB.Instance.AllUpgrades.Add(Upgrades.BonusQuestionDisplayer, new()
+            {
+                Cost = () => {
+                    return Mathf.CeilToInt(5000 * GetInflationPercentage());
+                },
+                curse = Upgrades.BonusQuestionDisplayer,
+                canGetExtraStacks = false,
+                MaxUpgrades = 1,
+                MinFloor = 9,
+                OnUpgradeBought = () => {
+                }
+
+
+            });
+            NullscapeInBB.Instance.AllUpgrades.Add(Upgrades.BiggerGiftHitbox, new()
+            {
+                Cost = () => {
+                    return Mathf.CeilToInt(7500 * (NullscapeInBB.UpgradesCount(Upgrades.BiggerGiftHitbox) + 1) * GetInflationPercentage());
+                },
+                curse = Upgrades.BiggerGiftHitbox,
+                canGetExtraStacks = true,
+                MaxUpgrades = 5,
+                MinFloor = 19,
+                OnUpgradeBought = () => {
+                },
+                Requirements = () => {
+                    return NullscapeInBB.CurseCount(Curses.GiftActivity) > 0;
+                }
+
+
+            });
+
             NullscapeInBB.Instance.AllUpgrades.Add(Upgrades.Blossom, new() // dont mention this either
             {
                 Cost = () => {

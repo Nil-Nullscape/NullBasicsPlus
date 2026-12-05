@@ -212,6 +212,8 @@ namespace NullscapeinBB
         SlowerBaldi ,
         LessNotebooks,
         RadarNPCs,
+        BiggerGiftHitbox,
+        BonusQuestionDisplayer,
         Blossom // Please do NOT mention this
     }
     public enum Curses
@@ -435,6 +437,8 @@ namespace NullscapeinBB
         public int plotcount;
         public int mapprice;
         public int ExtraUpgradeStack => DelusionsCount(Delusions.StackableUpgradesOneMoreStackButRandomizedChoices);
+        // so. yeah to prevent rerolling 10b times for a upgrades, this dosent matter if i reset it or not since when all potential upgrades are seen it'll be cleared
+        public List<UpgradeData> SeenUpgrades = new();
         public IngameSong LastSong = null;
         public int freeRerolls = 3;
         public int rerollPrice = 100;
@@ -443,6 +447,8 @@ namespace NullscapeinBB
         public int itembudget;
         public int facultycount;
         public int fakecount;
+        public int Pylons = 0;
+        internal static int EnemyIntermissions = 0;
         public List<IntermissionType> QueuedIntermission = new();
         public int extraenemyintermission = 0;
 
@@ -476,6 +482,8 @@ namespace NullscapeinBB
         public Dictionary<Upgrades, ItemObject> AllUpgradesItems = new();
         public Dictionary<Upgrades, UpgradeData> AllUpgrades = new();
 
+        public bool IsCelestialQueuedForNextPitstop = false;
+        public int CelestialintermissionCount = 0;
         public ConfigEntry<bool> EnabledNullscapeEntities;
         public ConfigEntry<bool> DisableCopyright;
         public ConfigEntry<bool> EnableChaosMode;
@@ -485,6 +493,7 @@ namespace NullscapeinBB
         public ConfigEntry<KeyCode> KeyMouseUnlock;
 
         public List<RoomAsset> GiftsActivityRooms = new();
+        public List<RoomAsset> PylonGiftActivityRooms = new();
         public List<AltarData> Altars = new();
         public List<float> YtpMultipliers = new();
         public Dictionary<AltarTypes, int> Cooldowns = new();
@@ -660,7 +669,7 @@ namespace NullscapeinBB
                     .SetSprites(AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_Reroll.png"), AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_Reroll.png"))
                     .SetEnum($"itmreroll")
                     .SetPickupSound(Am.Get<SoundObject>("snd_pickupgrade"))
-                    .SetItemComponent<Item>()
+                    .SetItemComponent<ShowYtpCounterItem>()
                     .Build();
             CursebreakerItem = new ItemBuilder(this.Info)
             .SetAsInstantUse()
@@ -668,7 +677,7 @@ namespace NullscapeinBB
             .SetSprites(AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_CurseBreaker.png"), AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_CurseBreaker.png"))
             .SetEnum($"itmcursebreaker")
             .SetPickupSound(Am.Get<SoundObject>("snd_pickupgrade"))
-            .SetItemComponent<Item>()
+            .SetItemComponent<ShowYtpCounterItem>()
             .Build();
             ShieldItem = new ItemBuilder(this.Info)
             .SetAsInstantUse()
@@ -676,7 +685,7 @@ namespace NullscapeinBB
             .SetSprites(AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_shield.png"), AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", $"spr_shield.png"))
             .SetEnum($"itmshield")
             .SetPickupSound(Am.Get<SoundObject>("snd_pickupgrade"))
-            .SetItemComponent<Item>()
+            .SetItemComponent<ShowYtpCounterItem>()
             .Build();
 
             ContinueItem = new ItemBuilder(this.Info)
@@ -687,7 +696,6 @@ namespace NullscapeinBB
             .SetPickupSound(Am.Get<SoundObject>("snd_purchase"))
             .SetItemComponent<Item>()
             .Build();
-
 
             CheckIfItemSpriteExistsOtherwiseAutomaticallyAddPlaceholderImageToFile("ClassStudent");
             Classes.Add(new()
@@ -990,6 +998,12 @@ namespace NullscapeinBB
 
             CurrentSave = Saveable.LoadOrDefault(this.Info);
 
+            if (CurrentSave.GetCurrentVersion() < new Version(1,1,0,0)) {
+                Debug.Log("Old version save has been reset and converted!");
+                CurrentSave.SetSaveVersion(new(1, 1, 0, 0));
+                CurrentSave.ResetAllAndSave();
+            }
+
             if (CurrentSave.GetInt("MaxLevelNormalReached", 0) < 35) EnableQuickStartPlus.Value = false;
 
 
@@ -1159,6 +1173,15 @@ namespace NullscapeinBB
             Am.Add<Sprite>("spr_icbmmarker", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "newenemies", "ICBM_Marker.png"));
             Am.Add<Sprite>("spr_icbm", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "newenemies", "ICBMAnimated.png"));
 
+            Am.Add<Sprite>(ModAssetNames.SprBonusQuestion3D, AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "textures", "IncompleteBonusIndicator.png"));
+            Am.Add<Sprite>(ModAssetNames.SprBonusQuestionMapIcon, AssetLoader.SpriteFromMod(this, Vector2.one / 2, 16, "textures", "icon_bonus.png"));
+
+            var bonusIcon = Instantiate(Resources.FindObjectsOfTypeAll<MapIcon>().First(x => x.name == "Icon_Notebook"));
+            bonusIcon.gameObject.ConvertToPrefab(true);
+            bonusIcon.gameObject.name = "Icon_Bonus";
+            bonusIcon.spriteRenderer.sprite = Am.Get<Sprite>(ModAssetNames.SprBonusQuestionMapIcon);
+            Am.Add<MapIcon>(ModAssetNames.MapIcon_Bonus, bonusIcon.GetComponent<MapIcon>());
+
             Am.Add("spr_operatorGreen", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "newenemies", "Operator_Idle.png"));
             Am.Add("spr_operatorYellow", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "newenemies", "Operator_Waiting.png"));
             Am.Add("spr_operatorRed1", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "newenemies", "Operator_Danger.png"));
@@ -1185,6 +1208,8 @@ namespace NullscapeinBB
             Am.Add("sprsheet_teledance", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "newenemies", "Teledance_spritesheet.png"), 480, 480, 100, 441));
             Am.Add("sprsheet_gift", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "activitiesstuff", "newgift.png"), 150, 150, 55, 23));
             Am.Add("sprsheet_ggift", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "activitiesstuff", "newgoldgift.png"), 150, 150, 55, 23));
+
+            Am.Add("sprsheet_sgift", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "activitiesstuff", "PylonGift.png"), 150, 150, 55, 23));
             Am.Add("sprsheet_cadence2", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "newenemies", "AngryCadenceSpritesheet.png"), 120, 120, 20, 24));
             Am.Add("sprsheet_explode", AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "newenemies", "Explostion_Sheet.png"), 128, 128, 5, 9));
 
@@ -1214,16 +1239,37 @@ namespace NullscapeinBB
             Am.Add("spr_intchaos", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 25, "intermissionText", "NULLBASIC_text_transparent5.png"));
             Am.Add("spr_intupgrade", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 25, "intermissionText", "NULLBASIC_text_transparent6.png"));
             Am.Add("spr_intdelusion", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 25, "intermissionText", "NULLBASIC_text_transparent7.png"));
-            Am.Add("spr_cadencestring", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 30, "newenemies", "Cadence_new_chain.png"));
+            Am.Add("spr_intbloom", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 25, "intermissionText", "NULLBASIC_text_transparent8.png"));
             Am.Add("spr_brokenshield", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", "spr_brokenshield.png"));
             Am.Add("spr_slowtime", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", "spr_timeability.png"));
 
             Am.Add("spr_dashability", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "items", "spr_dashability.png"));
             Am.Add("spr_hudlist", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "textures", "HUD_ListOf.png"));
 
+            Am.Add(ModAssetNames.Celestial.SprSheetCelestialIntermission, AssetLoader.SpritesFromSpriteSheetCount(AssetLoader.TextureFromMod(this, "Celestial", "Sheet_IntermissionCelestial.png"), 512, 512, 17.5f, 30));
+
+            Am.Add(ModAssetNames.Celestial.AudCelestialRadius, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Celestial_Radius1.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+            Am.Add(ModAssetNames.Celestial.AudCelestialTextOff, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Dialogue_End.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+            Am.Add(ModAssetNames.Celestial.AudCelestialTextOn, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Dialogue_Start.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+            Am.Add(ModAssetNames.Celestial.AudCelestialTP, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Celestial_TP.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+
+
+            Am.Add(ModAssetNames.Celestial.Cutter_Charge, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Cutter_Charge.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+            Am.Add(ModAssetNames.Celestial.Cutter_Shoot, ObjectCreators.CreateSoundObject(AssetLoader.AudioClipFromMod(this, "Celestial", "Cutter_Impact.ogg"), " ", SoundType.Effect, Color.black, 0.01f));
+
+            foreach (var item in AssetLoaderHelpers.LoadAudioFromFolder(Path.Combine(this.GetModPath(), "Celestial"), "Celestial_Talk"))
+            {
+                Am.Add(item.name, ObjectCreators.CreateSoundObject(item, "", SoundType.Voice, Color.magenta, 0.001f));
+            }
 
             Am.Add(ModAssetNames.tex_WhiteTex, AssetLoader.SpriteFromMod(this, Vector2.one / 2, 10, "textures", "whiteTex.png"));
 
+            Am.Add<TMP_FontAsset>("celestial", AssetLoader.TMPAssetFromMod(this, ["Fonts", "OMORI_GAME.ttf"], 256, 1));
+            Am.Get<TMP_FontAsset>("celestial").name = "CelestialFontAsset";
+
+            int hash = TMP_TextUtilities.GetSimpleHashCode("CelestialFontAsset");
+            Am.Get<TMP_FontAsset>("celestial").hashCode = hash;
+            MaterialReferenceManager.AddFontAsset(Am.Get<TMP_FontAsset>("celestial"));
             foreach (var item in Enum.GetNames(typeof(MainInfiniteGameManager.StatusEffectsTypes)))
             {
                 Am.Add($"Status_{item}", AssetLoader.SpriteFromMod(this, Vector2.one / 2, 35, "statusEffects", $"{item}.png"));
@@ -1507,7 +1553,7 @@ namespace NullscapeinBB
             var giftPre = new GameObject("GiftPre").AddComponent<Gift>();
             giftPre.gameObject.ConvertToPrefab(true);
             var giftcollider = giftPre.gameObject.AddComponent<BoxCollider>();
-            giftcollider.size = Vector3.one * 4 + Vector3.up * 100;
+            giftcollider.size = Vector3.one * 6.5f + Vector3.up * 100;
             giftcollider.isTrigger = true;
             var renderer = new GameObject("Renderer").AddComponent<SpriteRenderer>();
             renderer.transform.SetParent(giftPre.transform);
@@ -1545,6 +1591,38 @@ namespace NullscapeinBB
             }
             foreach (var room in GiftsActivityRooms) {
                 room.color = UsefulHelpers.GetColorFromRgb(194, 0, 255);
+            }
+
+            var SpecialGiftPre = Instantiate(giftPre).gameObject;
+            SpecialGiftPre.ConvertToPrefab(true);
+            Destroy(SpecialGiftPre.GetComponent<Gift>());
+            SpecialGiftPre.AddComponent<SpecialGift>();
+            SpecialGiftPre.GetComponent<SpecialGift>().renderer = SpecialGiftPre.transform.Find("Renderer").GetComponent<SpriteRenderer>();
+
+            var func = RoomFunctionContainerBuilder.CreateBaseObject()
+            .AddFunction<GiftCollectionPylon>(out var gcp)
+            .AddFunction<FacultyTrigger>(out _)
+            .SetName("PylonRoom")
+            .Build();
+
+            var MysteryPylonDoor = Instantiate(Resources.FindObjectsOfTypeAll<MysteryDoor>().First(x => x.IsPrefab()));
+            MysteryPylonDoor.gameObject.ConvertToPrefab(true);
+
+            var doormat = ObjectCreators.CreateDoorDataObject("dor", AssetLoader.TextureFromMod(this, "textures", "DoorPylon_Opened.png"), AssetLoader.TextureFromMod(this, "textures", "DoorPylon_Closed.png"), " ");
+            gcp.DoorPre = MysteryPylonDoor.Door ;
+            gcp.giftPre = SpecialGiftPre;
+            gcp.sprGiftSheet = Am.Get<Sprite[]>("sprsheet_sgift");
+            gcp.sndCollectNormal = ObjectCreators.CreateSoundObject(MTM101BaldAPI.AssetTools.AssetLoader.AudioClipFromMod(this, "sounds", "GoldGiftCollect.ogg"), "snd_giftcollect", SoundType.Effect,new(0.95f,0,1f), 0.4f);
+            e = Extensions.LoadFolderRooms(Path.Combine(MTM101BaldAPI.AssetTools.AssetLoader.GetModPath(this), "rooms", "SpecialGiftCollectionRooms"));
+            foreach (var item in e)
+            {
+                PylonGiftActivityRooms.Add(LevelImporter.CreateVanillaRoomAsset(item));
+            }
+            foreach (var room in PylonGiftActivityRooms)
+            {
+                room.color = UsefulHelpers.GetColorFromRgb(225, 0, 255);
+                room.roomFunctionContainer = func;
+                room.doorMats = doormat;
             }
 
 
@@ -2175,6 +2253,7 @@ namespace NullscapeinBB
             facultycount = 2;
             mapprice = 100;
             shieldcost = 5000;
+            Pylons = 0;
             shields = 1;
             plotcount = 3;
             itembudget = 200;
@@ -2193,6 +2272,8 @@ namespace NullscapeinBB
             LastTimeCursebreakerUsed = -99;
             EventsList.Clear();
             EventsList.Add(Resources.FindObjectsOfTypeAll<RandomEvent>().First(x => x is FogEvent));
+            CelestialintermissionCount = 0;
+            IsCelestialQueuedForNextPitstop = false;
             QueuedIntermission.Clear();
             YtpMultipliers.Clear();
             UpgradesBought.Clear();

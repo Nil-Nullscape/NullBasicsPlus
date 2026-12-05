@@ -74,8 +74,8 @@ namespace NullscapeinBB
         {
         
             var direction = (Singleton<CoreGameManager>.Instance.GetPlayer(0).transform.position - npc.transform.position).normalized;
-            npc.transform.position += direction * telefragger.speed * Time.deltaTime;
-            telefragger.timeleft -= Time.deltaTime;
+            npc.transform.position += direction * telefragger.speed * (Time.deltaTime * npc.ec.NpcTimeScale);
+            telefragger.timeleft -= Time.deltaTime * npc.ec.NpcTimeScale;
             if (telefragger.timeleft < 1 && !didtpsound) {
                 didtpsound = true;
                 Singleton<CoreGameManager>.Instance.audMan.PlaySingleViaAssetMan(NullscapeInBB.Am, "snd_telefraggertp");

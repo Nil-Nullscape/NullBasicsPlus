@@ -1,0 +1,106 @@
+name: Build Mod Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New release version tag (e.g. v1.2.0)'
+        required: true
+        default: 'v1.0.1'
+      build_variant:
+        description: 'Which build variant(s) to compile and release'
+        type: choice
+        required: true
+        default: 'full'
+        options:
+          - full
+          - stripped
+          - both
+      old_zip_name:
+        description: 'Exact zip filename from the latest release to reuse assets from'
+        required: true
+        default: 'NullscapeinBB.zip'
+      new_zip_name:
+        description: 'New zip filename (without .zip extension)'
+        required: true
+        default: 'NullscapeinBB-v1.0.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout public mod repo
+        uses: actions/checkout@v4
+        with:
+          path: mod
+
+      - name: Checkout private dependencies repo
+        uses: actions/checkout@v4
+        with:
+          repository: Nil-Nullscape/BBDependencies
+          token: ${{ secrets.DEPS_REPO_TOKEN }}
+          path: deps
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build Standard Release (Full)
+        if: github.event.inputs.build_variant == 'both' || github.event.inputs.build_variant == 'full'
+        working-directory: ./mod
+        run: dotnet build -c Release -o ../out/Release
+
+      - name: Build CelestialStrippedContent Release
+        if: github.event.inputs.build_variant == 'both' || github.event.inputs.build_variant == 'stripped'
+        working-directory: ./mod
+        run: dotnet build -c CelestialStrippedContent -o ../out/CelestialStrippedContent
+
+      - name: Download previous release zip & swap DLLs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VARIANT: ${{ github.event.inputs.build_variant }}
+          OLD_ZIP: ${{ github.event.inputs.old_zip_name }}
+          NEW_NAME: ${{ github.event.inputs.new_zip_name }}
+        run: |
+          New-Item -ItemType Directory -Force -Path ./release_files | Out-Null
+
+          # Download the exact zip you specified from the latest release
+          gh release download --pattern "$OLD_ZIP" --dir ./prev_release
+          $baseZip = "./prev_release/$OLD_ZIP"
+
+          function Package-Variant($buildDir, $stageDir, $outZipPath) {
+            Expand-Archive -Path $baseZip -DestinationPath $stageDir
+            $pluginsDir = Join-Path $stageDir "BepInEx\plugins"
+            New-Item -ItemType Directory -Force -Path $pluginsDir | Out-Null
+
+            # Remove old NullscapeinBB files (.dll, .pdb, .xml) so stale files don't linger
+            Remove-Item -Path "$pluginsDir\NullscapeinBB.*" -Force -ErrorAction SilentlyContinue
+
+            # Copy freshly built NullscapeinBB (.dll, .pdb, .xml) into BepInEx\plugins\
+            Copy-Item -Path "$buildDir\NullscapeinBB.*" -Destination $pluginsDir -Force
+
+            Compress-Archive -Path "$stageDir\*" -DestinationPath $outZipPath
+          }
+
+          if ($VARIANT -eq 'full') {
+            Package-Variant "./out/Release" "./stage_full" "./release_files/$NEW_NAME.zip"
+          }
+          elseif ($VARIANT -eq 'stripped') {
+            Package-Variant "./out/CelestialStrippedContent" "./stage_scc" "./release_files/$NEW_NAME.zip"
+          }
+          elseif ($VARIANT -eq 'both') {
+            Package-Variant "./out/Release" "./stage_full" "./release_files/$NEW_NAME-Full.zip"
+            Package-Variant "./out/CelestialStrippedContent" "./stage_scc" "./release_files/$NEW_NAME-CelestialStripped.zip"
+          }
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.version }}
+          name: "Release ${{ github.event.inputs.version }}"
+          files: ./release_files/*.zip

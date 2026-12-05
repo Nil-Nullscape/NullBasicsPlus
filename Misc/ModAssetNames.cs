@@ -100,6 +100,11 @@ namespace NullscapeinBB.Misc
         // Sprites
 
         #region Sprites
+        public const string SprBonusQuestion3D = "spr_bonusQuestionIndicator";
+        public const string SprBonusQuestionMapIcon = "spr_MapIconBonus";
+
+        public const string MapIcon_Bonus = "Icon_Bonus";
+
         public const string SprMart = "spr_mart";
         public const string SprIcbmmarker = "spr_icbmmarker";
         public const string SprIcbm = "spr_icbm";
@@ -156,6 +161,19 @@ namespace NullscapeinBB.Misc
 
 
         public const string SkyboxPrefab = "skyboxPre";
+
+        public static class Celestial {
+            public const string SprSheetCelestialIntermission = "sprsheet_celestialintermission";
+            public const string AudCelestialRadius = "snd_celestialradius";
+            public const string AudCelestialTextOn = "snd_TextForCelestialEnable";
+            public const string AudCelestialTextOff = "snd_TextForCelestialDisable";
+
+            public const string AudCelestialTP = "snd_CelestialIsGoingSayByeToMommyCelestial";
+
+            public const string Cutter_Charge = "snd_CutterCharge";
+            public const string Cutter_Shoot = "snd_CutterShoot";
+
+        }
 
 
     }

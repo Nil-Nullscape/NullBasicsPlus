@@ -92,7 +92,7 @@ namespace NullscapeinBB.NPCs
         }
         public override void Update()
         {
-            totalTimeLeft -= Time.deltaTime;
+            totalTimeLeft -= Time.deltaTime * npc.ec.NpcTimeScale;
             if (totalTimeLeft < 0.5f)
             {
                 if (!Dashed)

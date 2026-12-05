@@ -1,6 +1,7 @@
 ﻿using NilLib;
 using NilLib.Creators;
 using NullscapeinBB.Intermissions;
+using NullscapeinBB.Misc;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,6 +37,8 @@ namespace NullscapeinBB
 
             var renderer = ObjectCreation.MakeRenderer(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Overlay), Singleton<BaseGameManager>.Instance.Ec.transform, true, "IntermissionRenderer_Enemies");
             renderer.sprite = NullscapeInBB.Am.Get<Sprite>("spr_intchaos");
+            renderer.material.SetTexture("_LightMap", NullscapeInBB.Am.Get<Sprite>(ModAssetNames.tex_WhiteTex).texture);
+
             renderer.transform.localPosition = new Vector3(335, 12.5f, 60);
             renderer.gameObject.AddComponent<IntermissionMovementStuff>();
 

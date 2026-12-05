@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime;
 using System.Text;
 using System.Threading.Tasks;
 using MTM101BaldAPI.AssetTools;
@@ -69,6 +70,13 @@ namespace NullscapeinBB.PineDebugShit
             {
                 PineDebugManager.Instance.ChangePage(MainList, Delusions);
             }, AssetLoader.TextureFromMod(NullscapeInBB.Instance, "items", "placeholder.png")));
+
+            MainList.Add(CreateTextInput("Level", InputType._int, (val) =>
+            {
+                if (int.TryParse(val,out var e)) {
+                    NullscapeInBB.Instance.FloorCounter = e;
+                }
+            }, (val) => { }, "0"));
 
             PineDebugManager.Instance.buttonLists[0].Add(CreateButton("Nullbasics", () =>
             {

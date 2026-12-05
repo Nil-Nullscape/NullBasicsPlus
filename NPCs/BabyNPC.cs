@@ -53,7 +53,7 @@ namespace NullscapeinBB.NPCs
         }
         public override void Update()
         {
-            cooldown -= Time.deltaTime;
+            cooldown -= Time.deltaTime * npc.ec.NpcTimeScale;
             if (cooldown < 0) baby.behaviorStateMachine.ChangeState(new Baby_Dash(baby));
         }
     }
@@ -89,7 +89,7 @@ namespace NullscapeinBB.NPCs
         }
         public override void Update()
         {
-            totalTimeLeft -= Time.deltaTime;
+            totalTimeLeft -= Time.deltaTime * npc.ec.NpcTimeScale;
             if (totalTimeLeft < 0.75f)
             {
                 if (!Dashed)

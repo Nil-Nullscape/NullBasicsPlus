@@ -17,8 +17,8 @@ namespace NullscapeinBB
         public SoundObject sndcollect;
         public Sprite[] sheet;
         public SpriteRenderer renderer;
-        public int Ytp = 1;
-        public bool canAnimate = true;
+        public int Ytp = 2;
+        public bool canAnimate = false;
         public float timeanim = 0f; 
 
         public void Init() {
@@ -26,6 +26,8 @@ namespace NullscapeinBB
             canAnimate = true;
             timeanim = UnityEngine.Random.Range(-500f, 500f);
             transform.position += Vector3.up * 1.5f;
+            GetComponent<BoxCollider>().size = Vector3.one * (6.5f + NullscapeInBB.UpgradesCount(Upgrades.BiggerGiftHitbox) * 0.8f) + Vector3.up * 100;
+
         }
 
         void Update() {
@@ -77,7 +79,7 @@ namespace NullscapeinBB
                 } else {
                     dupe.GetComponent<Gift>().sheet = sprGoldenGiftSheet;
                     dupe.GetComponent<Gift>().sndcollect = sndCollectGolden;
-                    dupe.GetComponent<Gift>().Ytp = 2;
+                    dupe.GetComponent<Gift>().Ytp = 4;
                 }
                 
                 dupe.GetComponent<Gift>().activity = this;
@@ -91,13 +93,23 @@ namespace NullscapeinBB
             }
              
         }
+        
         public void Start() {
             room.ec.AddActivity(this);
             
             ReInit();
         }
+        public void CleanGifts() {
+            foreach (var item in GiftsToCollect)
+            {
+                Destroy(item.gameObject);
+
+            }
+            GiftsToCollect.Clear();
+        }
         public override void ReInit()
         {
+            CleanGifts();
             SpawnGifts(InBonusMode);
             completed = false;
             notebook.Hide(true);
@@ -120,14 +132,10 @@ namespace NullscapeinBB
         {
             base.Completed(player, correct);
             if (!correct) {
-                foreach (var item in GiftsToCollect)
-                {
-                    Destroy(item.gameObject);
-
-                }
+                CleanGifts();
                 Singleton<BaseGameManager>.Instance.AngerBaldi(1f);
             } else {
-                Singleton<BaseGameManager>.Instance.PleaseBaldi(5.5f, true);
+                Singleton<BaseGameManager>.Instance.PleaseBaldi(7f, true);
             }
         }
         public override void SetBonusMode(bool val)

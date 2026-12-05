@@ -9,6 +9,7 @@ using MTM101BaldAPI.UI;
 using NilLib;
 using NilLib.Builders;
 using NilLib.Creators;
+using NullscapeinBB.Misc;
 using NullscapeinBB.Save;
 using System;
 using System.Collections;
@@ -32,7 +33,8 @@ namespace NullscapeinBB
         CurseBreaker,
         Upgrades,
         Delusions,
-        Chaos
+        Chaos,
+        Bloom
     }
     static class Extras
     {
@@ -92,7 +94,15 @@ namespace NullscapeinBB
                     var i1 = main.AllEnemiesItems[random3enemies[0].Enemy];
                     var i2 = main.AllEnemiesItems[random3enemies[1].Enemy];
                     var i3 = main.AllEnemiesItems[random3enemies[2].Enemy];
-                    EnemyIntermission.CreatePickupsEnemy(i1, i2, i3,question);
+                    if (Random.Range(1,10) == 1 || NullscapeInBB.EnemyIntermissions > 3) {
+                        var randomForced = random3enemies[Random.Range(0, 3)];
+                        i1 = main.AllEnemiesItems[randomForced.Enemy];
+                        i2 = main.AllEnemiesItems[randomForced.Enemy];
+                        i3 = main.AllEnemiesItems[randomForced.Enemy];
+                        NullscapeInBB.EnemyIntermissions = 0;
+                    }
+                    NullscapeInBB.EnemyIntermissions++;
+                    EnemyIntermission.CreatePickupsEnemy(i1, i2, i3, question);
                     break;
                 case IntermissionType.GreaterCurse:
                     main.Intermissions.RemoveAt(0);
@@ -192,6 +202,14 @@ namespace NullscapeinBB
 
                     ChaosIntermission.CreatePickupsChaos(yeah[0], yeah[1], yeah[2]);
                     break;
+                case IntermissionType.Bloom:
+                    #if SCC
+                    NextIntermission();
+                    break;
+                    #else
+                    BlossomIntermission.CreatePickupsUpgrade(NullscapeInBB.Instance.AllUpgradesItems[Upgrades.Blossom]);
+                    break;
+                    #endif
             }
         }
         public static void CreateCurseBreakerPickup()
@@ -245,7 +263,7 @@ namespace NullscapeinBB
 
             var yes = new GameObject("yeah");
             yes.transform.parent = Singleton<BaseGameManager>.Instance.Ec.transform;
-            var shtext = ObjectCreation.MakeTMPObject(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Billboard),true, "", UsefulHelpers.GetSpriteassetFromEnum(UsefulHelpers.SpriteAssetSelection.MathmachineNumbers));
+            var shtext = ObjectCreation.MakeTMPObject(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Billboard), true, "", UsefulHelpers.GetSpriteassetFromEnum(UsefulHelpers.SpriteAssetSelection.MathmachineNumbers));
             shtext.transform.parent = yes.transform;
             yes.transform.localPosition = new Vector3(355, 5, 61.5f);
             shtext.horizontalAlignment = HorizontalAlignmentOptions.Center;
@@ -278,22 +296,29 @@ namespace NullscapeinBB
 
 
     }
-    public class ShieldNumberUpdater : MonoBehaviour {
+    public class ShieldNumberUpdater : MonoBehaviour
+    {
         public TextMeshPro text;
 
-    void Update() {
+        void Update()
+        {
             var shields = NullscapeInBB.Instance.shields;
             var shstring = shields.ToString();
-            if (text) {
+            if (text)
+            {
                 if (shields < 10)
                 {
                     text.text = $"<sprite={shields}>";
-                } else if (shields >= 10 && shields < 100) {
+                }
+                else if (shields >= 10 && shields < 100)
+                {
                     text.text = $"<sprite={shstring[0]}><sprite={shstring[1]}>";
-                } else {
+                }
+                else
+                {
                     text.text = $"<sprite={shstring[0]}><sprite={shstring[1]}><sprite={shstring[2]}>";
                 }
-                }
+            }
         }
     }
 
@@ -335,11 +360,11 @@ namespace NullscapeinBB
                 hudImg.sprite = NullscapeInBB.Am.Get<Sprite>("spr_hudlist");
                 hudImg.SetNativeSize();
                 hud.transform.localScale = Vector3.one * 20;
-                hud.GetComponent<RectTransform>().anchorMax = new(0.5f,1.1f);
+                hud.GetComponent<RectTransform>().anchorMax = new(0.5f, 1.1f);
                 hud.GetComponent<RectTransform>().anchorMin = new(0.5f, 1.1f);
                 hud.GetComponent<RectTransform>().anchoredPosition = new(0, 0);
                 hud.AddComponent<PitstopHUDManager>();
-                
+
                 var level = NullscapeInBB.Instance.FloorCounter + 1;
                 var poster = ObjectCreators.CreatePosterObject(Resources.FindObjectsOfTypeAll<Texture2D>().First(x => x.name == "chk_blank"), [
                 new() {
@@ -370,7 +395,7 @@ namespace NullscapeinBB
                 var extraNPCIntermission = 0;
                 var extraCurseIntermission = 0;
                 extraNPCIntermission += NullscapeInBB.GreaterCurseCount(GreaterCurses.TwiceMoreNpcs);
-                
+
                 if (NullscapeInBB.Instance.FloorCounter + 1 >= 50)
                 {
                     extraNPCIntermission += 1;
@@ -382,7 +407,8 @@ namespace NullscapeinBB
                     extraCurseIntermission += 1;
                 }
                 extraNPCIntermission += NullscapeInBB.Instance.extraenemyintermission;
-                if (NullscapeInBB.DelusionsCount(Delusions.StackableUpgradesOneMoreStackButRandomizedChoices) >= 1) {
+                if (NullscapeInBB.DelusionsCount(Delusions.StackableUpgradesOneMoreStackButRandomizedChoices) >= 1)
+                {
                     var cnt = NullscapeInBB.Instance.potentialNPCs.Count;
                     var AE = NullscapeInBB.Instance.AllEnemies.ToList();
                     NullscapeInBB.Instance.selectedNPCCounts.Clear();
@@ -391,13 +417,17 @@ namespace NullscapeinBB
                     {
                         var randomNPC = AE[Random.Range(0, AE.Count)].Value;
 
-                        while (NullscapeInBB.EnemyCount(randomNPC.Enemy) >= randomNPC.MaxEnemies) {
+                        while (NullscapeInBB.EnemyCount(randomNPC.Enemy) >= randomNPC.MaxEnemies)
+                        {
                             randomNPC = AE[Random.Range(0, AE.Count)].Value;
                         }
 
-                        if (!NullscapeInBB.Instance.selectedNPCCounts.TryGetValue(randomNPC.Enemy, out _)) {
+                        if (!NullscapeInBB.Instance.selectedNPCCounts.TryGetValue(randomNPC.Enemy, out _))
+                        {
                             NullscapeInBB.Instance.selectedNPCCounts.Add(randomNPC.Enemy, 1);
-                        } else {
+                        }
+                        else
+                        {
                             NullscapeInBB.Instance.selectedNPCCounts[randomNPC.Enemy] += 1;
                         }
                         NullscapeInBB.Instance.potentialNPCs.Add(randomNPC.NPCToUse);
@@ -414,17 +444,17 @@ namespace NullscapeinBB
                     for (int i = 0; i < cnt; i++)
                     {
                         var RandomCurse = AC[Random.Range(0, AC.Count)];
-                        while (NullscapeInBB.CurseCount(RandomCurse.Value.curse) >= RandomCurse.Value.MaxCurses && (RandomCurse.Value.Requirements?.Invoke() == false) && RandomCurse.Value.curse ==Curses.AngrierBaldi )
+                        while (NullscapeInBB.CurseCount(RandomCurse.Value.curse) >= RandomCurse.Value.MaxCurses && (RandomCurse.Value.Requirements?.Invoke() == false) && RandomCurse.Value.curse == Curses.AngrierBaldi)
                         {
                             RandomCurse = AC[Random.Range(0, AC.Count)];
                         }
 
                         NullscapeInBB.Instance.CursesPicked.Add(RandomCurse.Value);
                         RandomCurse.Value.CursesAction?.Invoke();
-                        
 
 
-                        
+
+
 
                     }
                 }
@@ -446,7 +476,7 @@ namespace NullscapeinBB
                 if ((level % 10 == 3 || level % 10 == 5 || level % 10 == 8 || level % 10 == 0))
                 {
 
-                   NullscapeInBB.Instance.Intermissions.Add(IntermissionType.Upgrades);
+                    NullscapeInBB.Instance.Intermissions.Add(IntermissionType.Upgrades);
 
                 }
                 if ((NullscapeInBB.Instance.FloorCounter + 1) % 5 == 0)
@@ -464,7 +494,8 @@ namespace NullscapeinBB
                         NullscapeInBB.Instance.Intermissions.Add(IntermissionType.GreaterCurse);
                     }
                 }
-                if (NullscapeInBB.Instance.EnableChaosMode.Value) {
+                if (NullscapeInBB.Instance.EnableChaosMode.Value)
+                {
                     NullscapeInBB.Instance.Intermissions.Add(IntermissionType.Chaos);
                 }
                 if (SaveHelper.CanGetAchivement(SaveHelper.LevelAchivement.High))
@@ -472,11 +503,13 @@ namespace NullscapeinBB
                     if (!SaveHelper.IsAchivementCompleted(SaveHelper.AchivementsNullBasics.Level25) && NullscapeInBB.Instance.FloorCounter >= 25)
                     {
                         SaveHelper.SetAchivement(SaveHelper.AchivementsNullBasics.Level25, true);
+                        NullscapeInBB.CurrentSave.Save();
                         ProgEvents.Add($"{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Completed")}<size=14><color=#6e00ff>{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Level25")}</color></size>");
                     }
                     if (!SaveHelper.IsAchivementCompleted(SaveHelper.AchivementsNullBasics.Level50) && NullscapeInBB.Instance.FloorCounter >= 50)
                     {
                         SaveHelper.SetAchivement(SaveHelper.AchivementsNullBasics.Level50, true);
+                        NullscapeInBB.CurrentSave.Save();
                         ProgEvents.Add($"{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Completed")}<size=14><color=#ff6600>{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Level50")}</color></size>");
 
 
@@ -484,6 +517,7 @@ namespace NullscapeinBB
                     if (!SaveHelper.IsAchivementCompleted(SaveHelper.AchivementsNullBasics.Level50Prisoner) && NullscapeInBB.Instance.FloorCounter >= 50 && NullscapeInBB.Instance.SelectedClass == Classes.Prisoner)
                     {
                         SaveHelper.SetAchivement(SaveHelper.AchivementsNullBasics.Level50Prisoner, true);
+                        NullscapeInBB.CurrentSave.Save();
                         ProgEvents.Add($"{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Completed")}<size=14><color=#ff6600>{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Level50Prisoner")}</color></size>");
 
 
@@ -491,10 +525,11 @@ namespace NullscapeinBB
                     if (!SaveHelper.IsAchivementCompleted(SaveHelper.AchivementsNullBasics.Lap3) && NullscapeInBB.Instance.FloorCounter >= 34 && NullscapeInBB.Instance.CursesPicked.FirstOrDefault(x => x.curse == Curses.Lap2 && x.GotCurseAtLevel <= 15).MaxCurses != 0)
                     {
                         SaveHelper.SetAchivement(SaveHelper.AchivementsNullBasics.Lap3, true);
+                        NullscapeInBB.CurrentSave.Save();
                         ProgEvents.Add($"{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Completed")}<size=14><color=#F100FF>{Singleton<LocalizationManager>.Instance.GetLocalizedText("achivement_Lap3")}</color></size>");
                     }
                 }
-                int[] BaldifasterEvents = [10, 15,20,30,40,50,60,80,100,125,150,175,200,250,300,400,500,600];
+                int[] BaldifasterEvents = [10, 15, 20, 30, 40, 50, 60, 80, 100, 125, 150, 175, 200, 250, 300, 400, 500, 600];
                 if (BaldifasterEvents.Contains(NullscapeInBB.Instance.FloorCounter + 1))
                 {
                     ProgEvents.Add("pevent_fasterbaldi");
@@ -517,7 +552,8 @@ namespace NullscapeinBB
                 }
                 if ((NullscapeInBB.Instance.FloorCounter + 1) % 12 == 0)
                 {
-                    if (NullscapeInBB.Instance.EnabledNullscapeEntities.Value) {
+                    if (NullscapeInBB.Instance.EnabledNullscapeEntities.Value)
+                    {
                         ProgEvents.Add("pevent_fastermart");
                     }
 
@@ -528,11 +564,13 @@ namespace NullscapeinBB
                     {
                         ProgEvents.Add("pevent_freeshield");
                         NullscapeInBB.Instance.shields += 1 + NullscapeInBB.DelusionsCount(Delusions.MoreShieldButLessShield) * 2;
-                    } else {
+                    }
+                    else
+                    {
                         ProgEvents.Add("pevent_nofreeshield");
                     }
                     ProgEvents.Add("pevent_inflation");
-                    
+
 
                 }
 
@@ -548,7 +586,7 @@ namespace NullscapeinBB
                         x => !NullscapeInBB.Instance.EventsList.Contains(x)
                     ).Take(1).Single());
                 }
-                
+
 
 
                 if (NullscapeInBB.Instance.FloorCounter + 1 - NullscapeInBB.Instance.LastTimeCursebreakerUsed >= 4 && NullscapeInBB.Instance.PickThreeExistingCursesByValue().Count >= 3 && !NullscapeInBB.Instance.QueuedIntermission.Contains(IntermissionType.Delusions))
@@ -580,13 +618,235 @@ namespace NullscapeinBB
                 {
                     __instance.Ec.ElevatorManager.SetAllElevators(ElevatorState.Open);
                 }
-
+                #if !SCC
+                if (NullscapeInBB.Instance.IsCelestialQueuedForNextPitstop)
+                {
+                    NullscapeInBB.Instance.IsCelestialQueuedForNextPitstop = false;
+                    NullscapeInBB.Instance.CelestialintermissionCount++;
+                    var Celeste = ObjectCreation.MakeRenderer(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Overlay), true, "Celestial");
+                    AnimatorBBP.Setup(Celeste, NullscapeInBB.Am.Get<Sprite[]>(ModAssetNames.Celestial.SprSheetCelestialIntermission), 20);
+                    if (NullscapeInBB.Instance.CelestialintermissionCount == 1)
+                    {
+                        CelestialIntermission.CreateCelestialIntermissionHelper(Celeste.gameObject,
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_One_1",
+                        Duration = 2f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_One_2",
+                        Duration = 4f
+                    }, "Celestial_Intermission_One_3", new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_One_4",
+                        Duration = 1f
+                    }, "Celestial_Intermission_One_5",
+                    "Celestial_Intermission_One_6", "Celestial_Intermission_One_7", "Celestial_Intermission_One_8", "Celestial_Intermission_One_9", "Celestial_Intermission_One_10");
+                    }
+                    if (NullscapeInBB.Instance.CelestialintermissionCount == 2)
+                    {
+                        CelestialIntermission.CreateCelestialIntermissionHelper(Celeste.gameObject,
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_1",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_2",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_3",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_4",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_5",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_6",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_7",
+                        Duration = 2.5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_8",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_9",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Two_10",
+                        Duration = 5f
+                    });
+                    }
+                    if (NullscapeInBB.Instance.CelestialintermissionCount == 3)
+                    {
+                        CelestialIntermission.CreateCelestialIntermissionHelper(Celeste.gameObject,
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_1",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_2",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_3",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_4",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_5",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_6",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_7",
+                        Duration = 5f
+                    },
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Three_8",
+                        Duration = 5f
+                    }
+                    );
+                    }
+                    if (NullscapeInBB.Instance.CelestialintermissionCount == 4)
+                    {
+                        CelestialIntermission.CreateCelestialIntermissionHelper(Celeste.gameObject,
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_1",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_2",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_3",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_4",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_5",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_6",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_7",
+                        Duration = 2.5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_8",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Four_9",
+                        Duration = 5f
+                    });
+                    }
+                    if (NullscapeInBB.Instance.CelestialintermissionCount == 5)
+                    {
+                        NullscapeInBB.Instance.Intermissions.Add(IntermissionType.Bloom);
+                        CelestialIntermission.CreateCelestialIntermissionHelper(Celeste.gameObject,
+                    new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_1",
+                        Duration = 3f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_2",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_3",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_4",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_5",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_6",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_7",
+                        Duration = 1f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_8",
+                        Duration = 1f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_9",
+                        Duration = 3f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_10",
+                        Duration = 3.5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_11",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_12",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_13",
+                        Duration = 5f
+                    }, new CelestialDialog()
+                    {
+                        TextKey = "Celestial_Intermission_Five_14",
+                        Duration = 5f
+                    });
+                    }
+                    Celeste.transform.position = Singleton<BaseGameManager>.Instance.Ec.spawnPoint + (Singleton<BaseGameManager>.Instance.Ec.spawnRotation * Vector3.forward * 75) + (Vector3.up * 15);
+                    
+                }
+                #endif
 
                 Extras.NextIntermission();
             }
 
-            if (__instance is MainInfiniteGameManager) {
-                if (((NullscapeInBB.Instance.FloorCounter == 1 || NullscapeInBB.Instance.FloorCounter == 5 || NullscapeInBB.Instance.FloorCounter == 10 || NullscapeInBB.Instance.FloorCounter == 15) && NullscapeInBB.Instance.EnableQuickStart.Value) || NullscapeInBB.Instance.EnableQuickStartPlus.Value) NullscapeInBB.Instance.YtpMultipliers.Add(Mathf.Clamp(3.6f-(NullscapeInBB.Instance.FloorCounter)*0.1f,0,3.5f));
+            if (__instance is MainInfiniteGameManager)
+            {
+                if (((NullscapeInBB.Instance.FloorCounter == 1 || NullscapeInBB.Instance.FloorCounter == 5 || NullscapeInBB.Instance.FloorCounter == 10 || NullscapeInBB.Instance.FloorCounter == 15) && NullscapeInBB.Instance.EnableQuickStart.Value) || NullscapeInBB.Instance.EnableQuickStartPlus.Value) NullscapeInBB.Instance.YtpMultipliers.Add(Mathf.Clamp(3.6f - (NullscapeInBB.Instance.FloorCounter) * 0.1f, 0, 3.5f));
             }
 
             if (NullscapeInBB.Instance.SelectedClass == Classes.Student)
@@ -599,7 +859,8 @@ namespace NullscapeinBB
                 Singleton<CoreGameManager>.Instance.GetPlayer(0).GetMovementStatModifier().AddModifier("walkSpeed", new(0.1f + NullscapeInBB.UpgradesCount(Upgrades.MoreSpeed) * 0.1f, 0));
                 Singleton<CoreGameManager>.Instance.GetPlayer(0).GetMovementStatModifier().AddModifier("runSpeed", new(0.1f + NullscapeInBB.UpgradesCount(Upgrades.MoreSpeed) * 0.1f, 0));
             }
-            else if (NullscapeInBB.Instance.SelectedClass != Classes.Prisoner) {
+            else if (NullscapeInBB.Instance.SelectedClass != Classes.Prisoner)
+            {
                 Singleton<CoreGameManager>.Instance.GetPlayer(0).GetMovementStatModifier().AddModifier("walkSpeed", new(1 + NullscapeInBB.UpgradesCount(Upgrades.MoreSpeed) * 0.1f, 0));
                 Singleton<CoreGameManager>.Instance.GetPlayer(0).GetMovementStatModifier().AddModifier("runSpeed", new(1 + NullscapeInBB.UpgradesCount(Upgrades.MoreSpeed) * 0.1f, 0));
             }
@@ -621,8 +882,8 @@ namespace NullscapeinBB
         [HarmonyPostfix]
         static void Deez(ref float __result)
         {
-            
-            __result += NullscapeInBB.UpgradesCount(Upgrades.MoreYtps)*(0.10f + NullscapeInBB.UpgradesCount(Upgrades.ExtraMoreYtps) * 0.02f);
+
+            __result += NullscapeInBB.UpgradesCount(Upgrades.MoreYtps) * (0.10f + NullscapeInBB.UpgradesCount(Upgrades.ExtraMoreYtps) * 0.02f);
             foreach (var item in NullscapeInBB.Instance.YtpMultipliers)
             {
                 __result += item;
@@ -630,7 +891,8 @@ namespace NullscapeinBB
         }
         [HarmonyPatch(typeof(PlayerClick), "Reach", MethodType.Getter)]
         [HarmonyPostfix]
-        public static void ReachUpgrade(ref float __result) {
+        public static void ReachUpgrade(ref float __result)
+        {
             if (NullscapeInBB.Instance.SelectedClass != Classes.Prisoner) __result *= 1 + NullscapeInBB.UpgradesCount(Upgrades.LongerReach) * 0.35f;
         }
 
@@ -653,7 +915,7 @@ namespace NullscapeinBB
             if (NullscapeInBB.Instance.SelectedClass == Classes.Grappler)
             {
 
-                Singleton<CoreGameManager>.Instance.GetPlayer(0).itm.SetItem(ItemMetaStorage.Instance.FindByEnum(Items.GrapplingHook).itemObjects[5],0);
+                Singleton<CoreGameManager>.Instance.GetPlayer(0).itm.SetItem(ItemMetaStorage.Instance.FindByEnum(Items.GrapplingHook).itemObjects[5], 0);
                 Singleton<CoreGameManager>.Instance.GetPlayer(0).itm.LockSlot(0, true);
             }
 
@@ -672,7 +934,7 @@ namespace NullscapeinBB
                     __instance.Ec.UpdateQueuedLightChanges();
 
                 }
-                if (NullscapeInBB.Instance.FloorCounter +1 >= 10 && NullscapeInBB.Instance.FloorCounter+1 < 30)
+                if (NullscapeInBB.Instance.FloorCounter + 1 >= 10 && NullscapeInBB.Instance.FloorCounter + 1 < 30)
                 {
                     var i = 0;
                     foreach (var light in __instance.Ec.lights)
@@ -702,7 +964,7 @@ namespace NullscapeinBB
                     foreach (var light in __instance.Ec.lights)
                     {
                         i++;
-                        light.lightColor = Color.Lerp(new Color(0.25f, 0.25f, 0.25f), new Color(1f,1, 1f), Mathf.Sin(Time.time * 0.75f + i * 0.01f) / 2f);
+                        light.lightColor = Color.Lerp(new Color(0.25f, 0.25f, 0.25f), new Color(1f, 1, 1f), Mathf.Sin(Time.time * 0.75f + i * 0.01f) / 2f);
                         __instance.Ec.QueueLightSourceForRegenerate(light);
                     }
                     __instance.Ec.UpdateQueuedLightChanges();
@@ -742,7 +1004,7 @@ namespace NullscapeinBB
                     foreach (var light in __instance.Ec.lights)
                     {
                         i++;
-                        light.lightColor = Color.Lerp(new Color(0f, 0f, 0.4f), new Color(0f,0 , 1f), Mathf.Sin(Time.time * 1.5f + i * 0.01f) / 2f);
+                        light.lightColor = Color.Lerp(new Color(0f, 0f, 0.4f), new Color(0f, 0, 1f), Mathf.Sin(Time.time * 1.5f + i * 0.01f) / 2f);
                         __instance.Ec.QueueLightSourceForRegenerate(light);
                     }
                     __instance.Ec.UpdateQueuedLightChanges();
@@ -818,18 +1080,22 @@ namespace NullscapeinBB
             }
 
         }
-        [HarmonyPatch(typeof(PitstopGameManager),"InPitstop")]
+        [HarmonyPatch(typeof(PitstopGameManager), "InPitstop")]
         [HarmonyPostfix]
-        public static void OverrideThisStupidPitstop(PitstopGameManager __instance, ref bool __result) {
-            if (Singleton<BaseGameManager>.Instance is PitstopGameManager) {
+        public static void OverrideThisStupidPitstop(PitstopGameManager __instance, ref bool __result)
+        {
+            if (Singleton<BaseGameManager>.Instance is PitstopGameManager)
+            {
                 if (__instance.FieldTripMode || !IsSavingPossible) __result = false;
                 else __result = true;
             }
         }
-        public static IEnumerator SadlyHaveToDoMyOwnIenumeratorUPDATEforDoor(StandardDoor door) {
+        public static IEnumerator SadlyHaveToDoMyOwnIenumeratorUPDATEforDoor(StandardDoor door)
+        {
             while (true)
             {
-                if (!IsSavingPossible) {
+                if (!IsSavingPossible)
+                {
 
                     door.Lock(true);
                     break;
@@ -840,10 +1106,13 @@ namespace NullscapeinBB
 
         [HarmonyPatch(typeof(StandardDoor), "Initialize")]
         [HarmonyPostfix]
-        static void UpdateDoor(StandardDoor __instance) {
-            if (Singleton<BaseGameManager>.Instance is PitstopGameManager) {
+        static void UpdateDoor(StandardDoor __instance)
+        {
+            if (Singleton<BaseGameManager>.Instance is PitstopGameManager)
+            {
 
-                if ( __instance.aTile.room.name == "Room0_Lobby") {
+                if (__instance.aTile.room.name == "Room0_Lobby")
+                {
                     IsSavingPossible = true;
                     __instance.StartCoroutine(SadlyHaveToDoMyOwnIenumeratorUPDATEforDoor(__instance));
                 }
@@ -854,7 +1123,7 @@ namespace NullscapeinBB
         [HarmonyPostfix]
         static void UpgradeSighted(Pickup __instance, int player)
         {
-            if (__instance.item != null && __instance.item.item is UpgradeItem)
+            if (__instance.item != null && (__instance.item.item is UpgradeItem || __instance.item.item is ShowYtpCounterItem))
             {
                 Singleton<CoreGameManager>.Instance.GetHud(player).PointsAnimator.ShowDisplay(true);
             }
@@ -864,7 +1133,7 @@ namespace NullscapeinBB
         [HarmonyPostfix]
         static void UpgradeUnsighted(Pickup __instance, int player)
         {
-            if (__instance.item != null && __instance.item.item is UpgradeItem)
+            if (__instance.item != null && (__instance.item.item is UpgradeItem || __instance.item.item is ShowYtpCounterItem))
             {
                 Singleton<CoreGameManager>.Instance.GetHud(player).PointsAnimator.ShowDisplay(false);
             }
@@ -893,7 +1162,8 @@ namespace NullscapeinBB
                 GenerationStuff.GenStuff(main.F1);
 
             }
-            if (__instance is MainInfiniteGameManager) {
+            if (__instance is MainInfiniteGameManager)
+            {
                 var goal = 0;
 
                 if (NullscapeInBB.CurrentSave.GetInt(SaveHelper.GetSaveKeyCurrentMode(), 0) < NullscapeInBB.Instance.FloorCounter)

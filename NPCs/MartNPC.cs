@@ -71,9 +71,9 @@ namespace NullscapeinBB
         }
         protected override void VirtualUpdate()
         {
-            spriteRenderer[0].transform.localScale = Vector3.Lerp(spriteRenderer[0].transform.localScale, BaseMartSize * (speed / 10f), 2f*Time.deltaTime);
+            spriteRenderer[0].transform.localScale = Vector3.Lerp(spriteRenderer[0].transform.localScale, BaseMartSize * (speed / 10f), 2f*(Time.deltaTime * ec.NpcTimeScale));
             ((CapsuleCollider)baseTrigger[0]).radius = BaseMartSize.y * (speed / 10f);
-            timeanim += Time.deltaTime * 25f;
+            timeanim += Time.deltaTime * 25f ;
             spriteRenderer[0].sprite = NullscapeInBB.Am.Get<Sprite[]>($"sprsheet_mart-{CurrentState}")[Mathf.FloorToInt(Mathf.Repeat(timeanim, NullscapeInBB.Am.Get<Sprite[]>($"sprsheet_mart-{CurrentState}").Length))];
             if (Mathf.FloorToInt(Mathf.Repeat(timeanim, NullscapeInBB.Am.Get<Sprite[]>($"sprsheet_mart-{CurrentState}").Length)) == 0) {
                 if (QueuedStates.Count > 0) {

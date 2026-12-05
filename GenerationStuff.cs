@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using JetBrains.Annotations;
 using MTM101BaldAPI;
 using System;
 using System.Collections.Generic;
@@ -11,7 +12,21 @@ namespace NullscapeinBB
 {
     public static class GenerationStuff
     {
-        public static float DifficultyMultiplier => NullscapeInBB.Instance.EnableQuickStart.Value && NullscapeInBB.Instance.FloorCounter < 19 ? 1.5f : 1f;
+        public static float DifficultyMultiplier => (NullscapeInBB.Instance.EnableQuickStart.Value && NullscapeInBB.Instance.FloorCounter < 19) || (NullscapeInBB.Instance.EnableQuickStartPlus.Value) ? 1.5f : 1f;
+
+        public static void RestoreNPCSfromNpcCount() {
+            NullscapeInBB.Instance.potentialNPCs.Clear();
+            foreach (var item in NullscapeInBB.Instance.selectedNPCCounts)
+            {
+                var npc = NullscapeInBB.Instance.AllEnemies[item.Key].NPCToUse;
+                for (int i = 0; i < item.Value; i++)
+                {
+                    NullscapeInBB.Instance.potentialNPCs.Add(npc);
+                    
+                }
+                Debug.Log($"Restored {EnumExtensions.GetExtendedName<Character>((int)item.Key)} x{item.Value}");
+            }
+        }
         public static void GenStuff(SceneObject toModify)
         {
             Debug.Log($"Gen stuff for {toModify.levelTitle}");
@@ -82,7 +97,7 @@ namespace NullscapeinBB
             if (main.FloorCounter <= 4) {
                 return 1 + (main.FloorCounter - 1) * 2;
             } else {
-                return 7 + Mathf.FloorToInt((main.FloorCounter - 4) / 2.5f * (1 - NullscapeInBB.UpgradesCount(Upgrades.LessNotebooks)));
+                return 7 + Mathf.FloorToInt((main.FloorCounter - 4) / 2.5f * (1 - NullscapeInBB.UpgradesCount(Upgrades.LessNotebooks) * 0.1f));
             }
         }
         public static int GetNumberOfFaculty() {
@@ -92,18 +107,35 @@ namespace NullscapeinBB
         public static int GetItemBudget()
         {
             NullscapeInBB main = NullscapeInBB.Instance;
-            return 40 + Mathf.RoundToInt((main.FloorCounter * (Mathf.PI * GetNumberOfNotebooks())) * 0.436661f);
+            return 40 + Mathf.RoundToInt((main.FloorCounter * (Mathf.PI * GetNumberOfNotebooks())) * 0.8f);
         }
         public static int GetPlots() {
             NullscapeInBB main = NullscapeInBB.Instance;
             return 4+ Mathf.FloorToInt(main.FloorCounter / 2f);
         }
-        public static IntVector2 GetLevelSize() {
+        public static IntVector2 GetLevelSize()
+        {
             NullscapeInBB main = NullscapeInBB.Instance;
-            var num = Mathf.Clamp((7 + Mathf.FloorToInt(main.FloorCounter / 4.5f)) * Mathf.FloorToInt(main.FloorCounter / (3.1415f + main.FloorCounter / 5.2f)  ),0,239) / ((main.FloorCounter / 15)+1);
-            num = Mathf.FloorToInt(num * (1 - NullscapeInBB.CurseCount(Curses.SmallerMap) * 0.15f));
-            return  new(14 + num, 14 + num);
+
+            // Scales linearly: +16 at F10 (30x30) and +66 at F100 (80x80)
+            int num = Mathf.Clamp(Mathf.RoundToInt(10.44f + main.FloorCounter * 0.556f), 0, 239);
+
+            // Apply curse reduction and prevent negative sizes
+            num = Mathf.Max(0, Mathf.FloorToInt(num * (1f - NullscapeInBB.CurseCount(Curses.SmallerMap) * 0.15f)));
+
+            return new(14 + num, 14 + num);
         }
+
+
+        public static CustomLevelObject[] GetAllLevelObjectsFromBothFloor() {
+            List<CustomLevelObject> e =
+            [
+                .. NullscapeInBB.Instance.F1.GetCustomLevelObjects(),
+                .. NullscapeInBB.Instance.F2.GetCustomLevelObjects(),
+            ];
+            return e.ToArray();
+        }
+
 
         public static void GlobalGenStuff()
         {
@@ -114,8 +146,75 @@ namespace NullscapeinBB
             main.facultycount = Mathf.FloorToInt(GetNumberOfFaculty() * DifficultyMultiplier);
             main.itembudget = GetItemBudget();
             main.plotcount = Mathf.FloorToInt(GetPlots() * DifficultyMultiplier);
-         
-           
+
+
+            if (main.FloorCounter >= 35 && main.FloorCounter < 50 && !NullscapeInBB.Instance.EnableQuickStartPlus.Value)
+            {
+                foreach (var itm in GetAllLevelObjectsFromBothFloor())
+                {
+                    if (itm.roomGroup.FirstOrDefault(x => x.name == "PylonRoom") == null)
+                    {
+                        itm.roomGroup = itm.roomGroup.AddToArray(new()
+                        {
+                            name = "PylonRoom",
+                            ceilingTexture = [
+                                new() {
+                                        selection = Resources.FindObjectsOfTypeAll<Texture2D>().First(x => x.name == "Transparent" && x.IsPrefab() && x.isReadable),
+                                            weight = 500
+                                        }
+                            ],
+                            wallTexture = [
+                                new() {
+                                        selection = Resources.FindObjectsOfTypeAll<Texture2D>().First(x => x.name == "SaloonWall"),
+                                            weight = 500
+                                        }
+                            ],
+                            floorTexture = [
+                                new() {
+                                        selection = Resources.FindObjectsOfTypeAll<Texture2D>().First(x => x.name == "Carpet"),
+                                            weight = 500
+                                        }
+                            ],
+                            light = [
+                                new() {
+                                            selection = Resources.FindObjectsOfTypeAll<GameObject>().First(x => x.name == "FluorescentLight").transform,
+                                            weight = 500
+                                        }
+                            ],
+                            maxRooms = 4,
+                            minRooms = 4,
+                            potentialRooms = [
+                                new() {
+                                            selection = NullscapeInBB.Instance.PylonGiftActivityRooms[0],
+                                            weight = 100
+                                        },
+                                        new() {
+                                            selection = NullscapeInBB.Instance.PylonGiftActivityRooms[1],
+                                            weight = 100
+                                        },
+                                        new() {
+                                            selection = NullscapeInBB.Instance.PylonGiftActivityRooms[2],
+                                            weight = 100
+                                        },
+                                        new() {
+                                            selection = NullscapeInBB.Instance.PylonGiftActivityRooms[3],
+                                            weight = 100
+                                        }
+                            ]
+
+                        });
+                    }
+                }
+            } else {
+                foreach (var itm in GetAllLevelObjectsFromBothFloor())
+                {
+                    if (itm.roomGroup.FirstOrDefault(x => x.name == "PylonRoom") != null)
+                    {
+                        itm.roomGroup= itm.roomGroup.Where(rg => rg.name != "PylonRoom").ToArray();
+                    }
+                }
+            }
+
             if (main.FloorCounter % 5 == 0)
             {
                 main.ForcedStructures.Add(new()

@@ -2,6 +2,7 @@
 using NilLib;
 using NilLib.Creators;
 using NullscapeinBB.Intermissions;
+using NullscapeinBB.Misc;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,6 +87,8 @@ namespace NullscapeinBB
             // Add a small 3D text label above the middle pedestal indicating the intermission type
             var renderer = ObjectCreation.MakeRenderer(UsefulHelpers.GetLayerFromEnum(UsefulHelpers.Layers.Overlay), Singleton<BaseGameManager>.Instance.Ec.transform, true, "IntermissionRenderer_Curse");
             renderer.sprite = NullscapeInBB.Am.Get<Sprite>("spr_intcurse");
+            renderer.material.SetTexture("_LightMap", NullscapeInBB.Am.Get<Sprite>(ModAssetNames.tex_WhiteTex).texture);
+
             renderer.transform.localPosition = new Vector3(335, 12.5f, 60);
             renderer.gameObject.AddComponent<IntermissionMovementStuff>();
             Reroll.GetComponent<Pickup>().OnItemCollected += (pckup, plr) =>

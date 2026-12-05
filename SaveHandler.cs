@@ -374,7 +374,7 @@ namespace NullscapeinBB.SaveHandlerStuff
             NullscapeInBB.Instance.selectedNPCCounts = loadedObject.selectedNPCCounts;
             NullscapeInBB.Instance.flop = !Convert.ToBoolean(loadedObject.floorCounter % 2);
             NullscapeInBB.Instance.SelectedClass = loadedObject.SelectedClass;
-
+            GenerationStuff.RestoreNPCSfromNpcCount();
             GenerationStuff.GenStuff(NullscapeInBB.Instance.F1);
             GenerationStuff.GenStuff(NullscapeInBB.Instance.F2);
             GenerationStuff.GlobalGenStuff();

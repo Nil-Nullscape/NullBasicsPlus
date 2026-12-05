@@ -1,11 +1,19 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
-    <langversion>latest</langversion>
-	  <GenerateDocumentationFile>true</GenerateDocumentationFile>
-  </PropertyGroup>
+	<PropertyGroup>
+		<TargetFramework>net472</TargetFramework>
+		<langversion>latest</langversion>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<Configurations>Debug;Release;CelestialStrippedContent</Configurations>
 
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'CelestialStrippedContent'">
+
+		<Optimize>true</Optimize>
+		<DebugType>none</DebugType>
+		<DefineConstants>$(DefineConstants);SCC</DefineConstants>
+    </PropertyGroup>
   <ItemGroup>
     <DependencyDll Include="../deps/*.dll" />
   </ItemGroup>
@@ -24,8 +32,9 @@
     </Reference>
   </ItemGroup>
 
-  <Target Name="CopyToBepInEx" AfterTargets="Build">
-    <PropertyGroup>
+	<Target Name="CopyToBepInEx" AfterTargets="Build" Condition="'$(GITHUB_ACTIONS)' != 'true'">
+
+		<PropertyGroup>
       <BepInExPluginsDir>C:\Program Files (x86)\Steam\steamapps\common\Baldi's Basics Plus\BepInEx\plugins</BepInExPluginsDir>
     </PropertyGroup>
 

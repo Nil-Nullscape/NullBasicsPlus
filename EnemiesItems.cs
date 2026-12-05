@@ -37,10 +37,22 @@ namespace NullscapeinBB
         public Upgrades curse;
         public override bool Use(PlayerManager pm)
         {
+            Singleton<CoreGameManager>.Instance.GetHud(0).PointsAnimator.ShowDisplay(false);
             return base.Use(pm);
         }
 
 
+    }
+
+    /// <summary>
+    /// only useful if it does nothing on its own, cuz yeah
+    /// </summary>
+    public class ShowYtpCounterItem : Item {
+        public override bool Use(PlayerManager pm)
+        {
+            Singleton<CoreGameManager>.Instance.GetHud(0).PointsAnimator.ShowDisplay(false);
+            return base.Use(pm);
+        }
     }
     public class DelusionsItem : Item
     {
