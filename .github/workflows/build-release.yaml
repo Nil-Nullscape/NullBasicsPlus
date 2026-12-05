@@ -1,4 +1,4 @@
-﻿name: Build Mod Releas
+name: Build Mod Release
 
 on:
   workflow_dispatch:
@@ -16,10 +16,6 @@ on:
           - full
           - stripped
           - both
-      old_zip_name:
-        description: 'Exact zip filename from the latest release to reuse assets from'
-        required: true
-        default: 'NullscapeinBB.zip'
       new_zip_name:
         description: 'New zip filename (without .zip extension)'
         required: true
@@ -64,14 +60,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VARIANT: ${{ github.event.inputs.build_variant }}
-          OLD_ZIP: ${{ github.event.inputs.old_zip_name }}
           NEW_NAME: ${{ github.event.inputs.new_zip_name }}
         run: |
           New-Item -ItemType Directory -Force -Path ./release_files | Out-Null
 
-          # Download the exact zip you specified from the latest release
-          gh release download -R ${{ github.repository }} --pattern "$OLD_ZIP" --dir ./prev_release
-          $baseZip = "./prev_release/$OLD_ZIP"
+          # Automatically download any uploaded .zip from the latest release (ignores GitHub's source zips)
+          gh release download -R ${{ github.repository }} --pattern "*.zip" --dir ./prev_release
+          $baseZip = (Get-ChildItem -Path "./prev_release" -Filter "*.zip" | Select-Object -First 1).FullName
 
           function Package-Variant($buildDir, $stageDir, $outZipPath) {
             Expand-Archive -Path $baseZip -DestinationPath $stageDir
