@@ -3,6 +3,10 @@ name: Build Mod Release
 on:
   workflow_dispatch:
     inputs:
+      branch:
+        description: 'Branch name to build from (e.g. main or your dev branch)'
+        required: true
+        default: 'main'
       version:
         description: 'New release version tag (e.g. v2.2.0)'
         required: true
@@ -32,6 +36,7 @@ jobs:
       - name: Checkout public mod repo
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.inputs.branch }}
           path: mod
 
       - name: Checkout private dependencies repo
@@ -121,4 +126,5 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.version }}
           name: "Release ${{ github.event.inputs.version }}"
+          target_commitish: ${{ github.event.inputs.branch }}
           files: ./release_files/*.zip
