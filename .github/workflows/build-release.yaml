@@ -24,6 +24,10 @@ on:
         description: 'New zip filename (without .zip extension)'
         required: true
         default: 'NullscapeinBB-v2.2.0'
+      patch_assets_url:
+        description: '(Optional) Direct URL to a small .zip of new/changed assets to merge on top'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -61,16 +65,18 @@ jobs:
         working-directory: ./mod
         run: dotnet build -c CelestialStrippedContent -o ../out/CelestialStrippedContent
 
-      - name: Download previous release zip & swap DLLs
+      - name: Download previous release zip, merge patch assets & swap DLLs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VARIANT: ${{ github.event.inputs.build_variant }}
           NEW_NAME: ${{ github.event.inputs.new_zip_name }}
+          PATCH_URL: ${{ github.event.inputs.patch_assets_url }}
         run: |
           $ErrorActionPreference = "Stop"
 
           $variantClean = "$env:VARIANT".Trim().ToLower()
           $newNameClean = "$env:NEW_NAME".Trim()
+          $patchUrlClean = "$env:PATCH_URL".Trim()
           Write-Host "Variant: '$variantClean' | New Name: '$newNameClean'"
 
           $rootDir = (Get-Location).Path
@@ -78,7 +84,7 @@ jobs:
           $prevDir = Join-Path $rootDir "prev_release"
           New-Item -ItemType Directory -Force -Path $releaseDir, $prevDir | Out-Null
 
-          # Download the .zip from the latest release
+          # 1. Download the .zip from the latest release
           gh release download -R ${{ github.repository }} --pattern "*.zip" --dir $prevDir
           $baseZip = (Get-ChildItem -Path $prevDir -Filter "*.zip" | Select-Object -First 1).FullName
 
@@ -87,13 +93,29 @@ jobs:
           }
           Write-Host "Using base zip: $baseZip"
 
+          # 2. Optionally download the small asset patch zip if a URL was provided
+          $patchZip = $null
+          if (-not [string]::IsNullOrWhiteSpace($patchUrlClean)) {
+            $patchZip = Join-Path $prevDir "patch_assets.zip"
+            Write-Host "Downloading asset patch zip from: $patchUrlClean"
+            Invoke-WebRequest -Uri $patchUrlClean -OutFile $patchZip
+          }
+
           function Package-Variant($buildRelDir, $stageName, $outFileName) {
             $buildDir = Join-Path $rootDir $buildRelDir
             $stageDir = Join-Path $rootDir $stageName
             $outZipPath = Join-Path $releaseDir $outFileName
 
             New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+            # Extract base release files
             tar.exe -xf "$baseZip" -C "$stageDir"
+
+            # Merge patch assets on top if provided (overwrites matching paths, adds new files)
+            if ($patchZip) {
+              Write-Host "Merging patch assets into $stageName..."
+              tar.exe -xf "$patchZip" -C "$stageDir"
+            }
 
             $pluginsDir = Join-Path $stageDir "BepInEx\plugins"
             New-Item -ItemType Directory -Force -Path $pluginsDir | Out-Null
@@ -114,7 +136,7 @@ jobs:
               Write-Host "Copied $($file.Name) to plugins"
             }
 
-            # Create the zip using Windows built-in tar.exe
+            # Create the final zip using Windows built-in tar.exe
             Push-Location $stageDir
             tar.exe -a -cf "$outZipPath" *
             Pop-Location
