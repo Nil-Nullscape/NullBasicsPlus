@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       branch:
-        description: 'Branch name to build from (e.g. main or your dev branch)'
+        description: 'Branch name to build from (e.g. main or v2.0)'
         required: true
         default: 'main'
       version:
@@ -69,12 +69,16 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
 
+          $variantClean = "$env:VARIANT".Trim().ToLower()
+          $newNameClean = "$env:NEW_NAME".Trim()
+          Write-Host "Variant: '$variantClean' | New Name: '$newNameClean'"
+
           $rootDir = (Get-Location).Path
           $releaseDir = Join-Path $rootDir "release_files"
           $prevDir = Join-Path $rootDir "prev_release"
           New-Item -ItemType Directory -Force -Path $releaseDir, $prevDir | Out-Null
 
-          # Automatically download the first uploaded .zip from the latest release
+          # Download the .zip from the latest release
           gh release download -R ${{ github.repository }} --pattern "*.zip" --dir $prevDir
           $baseZip = (Get-ChildItem -Path $prevDir -Filter "*.zip" | Select-Object -First 1).FullName
 
@@ -88,7 +92,9 @@ jobs:
             $stageDir = Join-Path $rootDir $stageName
             $outZipPath = Join-Path $releaseDir $outFileName
 
-            Expand-Archive -LiteralPath $baseZip -DestinationPath $stageDir
+            New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+            tar.exe -xf "$baseZip" -C "$stageDir"
+
             $pluginsDir = Join-Path $stageDir "BepInEx\plugins"
             New-Item -ItemType Directory -Force -Path $pluginsDir | Out-Null
 
@@ -98,27 +104,42 @@ jobs:
               Remove-Item -Path "$pluginsDir\$baseName.*" -Force -ErrorAction SilentlyContinue
             }
 
-            # Copy all freshly built mod files (.dll, .pdb, .xml) into BepInEx\plugins\
-            Get-ChildItem -Path $buildDir -File | Where-Object { $_.Extension -in '.dll', '.pdb', '.xml' } | ForEach-Object {
-              Copy-Item -LiteralPath $_.FullName -Destination $pluginsDir -Force
-              Write-Host "Copied $($_.Name) to plugins"
+            # Copy freshly built mod files (.dll, .pdb, .xml) into BepInEx\plugins\
+            $builtFiles = Get-ChildItem -Path $buildDir -File | Where-Object { $_.Extension -in '.dll', '.pdb', '.xml' }
+            if (-not $builtFiles) {
+              throw "No .dll/.pdb/.xml files found in $buildDir!"
+            }
+            foreach ($file in $builtFiles) {
+              Copy-Item -LiteralPath $file.FullName -Destination $pluginsDir -Force
+              Write-Host "Copied $($file.Name) to plugins"
             }
 
-            Compress-Archive -Path "$stageDir\*" -DestinationPath $outZipPath -Force
-            Write-Host "Created: $outZipPath"
+            # Create the zip using Windows built-in tar.exe
+            Push-Location $stageDir
+            tar.exe -a -cf "$outZipPath" *
+            Pop-Location
+
+            if (-not (Test-Path $outZipPath)) {
+              throw "Failed to create zip at $outZipPath"
+            }
+            Write-Host "Successfully created: $outZipPath"
           }
 
-          if ($VARIANT -eq 'full') {
-            Package-Variant "out\Release" "stage_full" "$NEW_NAME.zip"
+          if ($variantClean -eq 'full') {
+            Package-Variant "out\Release" "stage_full" "$newNameClean.zip"
           }
-          elseif ($VARIANT -eq 'stripped') {
-            Package-Variant "out\CelestialStrippedContent" "stage_scc" "$NEW_NAME.zip"
+          elseif ($variantClean -eq 'stripped') {
+            Package-Variant "out\CelestialStrippedContent" "stage_scc" "$newNameClean.zip"
           }
-          elseif ($VARIANT -eq 'both') {
-            Package-Variant "out\Release" "stage_full" "$NEW_NAME-Full.zip"
-            Package-Variant "out\CelestialStrippedContent" "stage_scc" "$NEW_NAME-CelestialStripped.zip"
+          elseif ($variantClean -eq 'both') {
+            Package-Variant "out\Release" "stage_full" "$newNameClean-Full.zip"
+            Package-Variant "out\CelestialStrippedContent" "stage_scc" "$newNameClean-CelestialStripped.zip"
+          }
+          else {
+            throw "Unexpected build_variant value: '$variantClean'"
           }
 
+          Write-Host "Final files in release_files:"
           Get-ChildItem -Path $releaseDir
 
       - name: Create GitHub Release
